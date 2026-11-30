@@ -6,7 +6,9 @@ import { useStore } from '../lib/useStore'
 
 const NAV = [
   { to: '/', label: 'Home', end: true },
-  { to: '/courses', label: 'Courses' }
+  { to: '/courses', label: 'Courses' },
+  { to: '/case-lab', label: 'Case Lab' },
+  { to: '/webinars', label: 'Webinars' }
 ]
 
 export function Navbar() {
@@ -53,6 +55,8 @@ export function Footer() {
         <div>
           <h4>Learn</h4>
           <Link to="/courses">Course Catalog</Link>
+          <Link to="/case-lab">Case Lab</Link>
+          <Link to="/webinars">Live Webinars</Link>
           <Link to="/membership">My Learning</Link>
         </div>
         <div>

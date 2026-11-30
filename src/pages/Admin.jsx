@@ -3,6 +3,7 @@ import { Admin, Members, Courses, resetDemo } from '../lib/store'
 import { supabaseEnabled } from '../lib/supabase'
 import { useStore } from '../lib/useStore'
 import LmsAdmin from './LmsAdmin'
+import { CasesAdmin, WebinarsAdmin, ReportsAdmin } from './AdminExtras'
 
 export default function AdminPage() {
   useStore()
@@ -38,7 +39,7 @@ function AdminLogin() {
   )
 }
 
-const TABS = ['Dashboard', 'LMS Content', 'Members']
+const TABS = ['Dashboard', 'LMS Content', 'Case Lab', 'Webinars', 'Reports', 'Members']
 
 function AdminPanel() {
   const [tab, setTab] = useState('LMS Content')
@@ -59,6 +60,9 @@ function AdminPanel() {
             <div>
               {tab === 'Dashboard' && <Dashboard />}
               {tab === 'LMS Content' && <LmsAdmin />}
+              {tab === 'Case Lab' && <CasesAdmin />}
+              {tab === 'Webinars' && <WebinarsAdmin />}
+              {tab === 'Reports' && <ReportsAdmin />}
               {tab === 'Members' && <MembersAdmin />}
             </div>
           </div>

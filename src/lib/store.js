@@ -285,6 +285,13 @@ export const Admin = {
   }
 }
 
+// Unified role check used by Case Lab / Webinars UI.
+export function currentRoles() {
+  const m = Members.current()
+  if (SB) return { member: m, isFaculty: !!m?.isFaculty, canReview: !!m?.canReview, isAdmin: !!m?.isAdmin }
+  return { member: m, isFaculty: state.admin, canReview: state.admin, isAdmin: state.admin }
+}
+
 export function resetDemo() {
   if (SB) return
   state = demoDefaults(); persist()

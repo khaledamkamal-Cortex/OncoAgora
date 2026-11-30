@@ -5,6 +5,11 @@ import { useStore } from './lib/useStore'
 import Home from './pages/Home'
 import Courses from './pages/Courses'
 import Course from './pages/Course'
+import CaseLab from './pages/CaseLab'
+import CasePlayer from './pages/CasePlayer'
+import CaseBuilder from './pages/CaseBuilder'
+import Webinars from './pages/Webinars'
+import WebinarPage from './pages/WebinarPage'
 import Membership from './pages/Membership'
 import ResetPassword from './pages/ResetPassword'
 import Admin from './pages/Admin'
@@ -32,6 +37,11 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/courses" element={<Courses />} />
           <Route path="/courses/:courseId" element={<Course />} />
+          <Route path="/case-lab" element={<CaseLab />} />
+          <Route path="/case-lab/:caseId" element={<CasePlayer />} />
+          <Route path="/case-builder" element={<CaseBuilder />} />
+          <Route path="/webinars" element={<Webinars />} />
+          <Route path="/webinars/:webinarId" element={<WebinarPage />} />
           <Route path="/membership" element={<Membership />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/admin" element={<Admin />} />

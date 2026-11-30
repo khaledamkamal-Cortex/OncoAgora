@@ -75,8 +75,14 @@ export async function fetchCurrentMember() {
   if (!user) return null
   const { data } = await supabase.from('members').select('*').eq('user_id', user.id).maybeSingle()
   const { data: adminRow } = await supabase.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
+  const { data: facultyRow } = await supabase.from('faculty').select('can_review').eq('user_id', user.id).maybeSingle()
   if (!data) return null
-  return { ...data, isAdmin: !!adminRow }
+  return {
+    ...data,
+    isAdmin: !!adminRow,
+    isFaculty: !!facultyRow || !!adminRow,
+    canReview: !!facultyRow?.can_review || !!adminRow
+  }
 }
 
 export async function updateMemberProfile(email, patch) {
