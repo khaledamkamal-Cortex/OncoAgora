@@ -5,7 +5,7 @@ import { useStore } from '../lib/useStore'
 import { INFO_TYPES, newStep, newOption, emptyGraph, validateGraph, layoutGraph, uid } from '../lib/casegraph'
 import { fileToTemplateDataUrl } from '../lib/certs'
 import {
-  listAllCases, createCase, updateCaseMeta, deleteCase, getDraft, saveDraft, publishCase, caseStats
+  listAllCases, createCase, updateCaseMeta, deleteCase, getDraft, saveDraft, publishCase, caseStats, getPublishedVersion
 } from '../lib/caselab'
 
 const KIND_ICON = { info: 'ℹ️', decision: '🔀', ending: '🏁' }
@@ -134,6 +134,20 @@ function Editor({ caseRow, onBack, onMeta, canReview }) {
     try { await saveDraft(caseRow.id, graph); setDirty(false) } catch (e) { alert(e.message) } finally { setBusy(false) }
   }
 
+  // Replace the working draft with the latest published version — the escape
+  // hatch when draft edits broke the structure. Learners are never affected
+  // either way; they always play the published snapshot.
+  const restorePublished = async () => {
+    if (!confirm(`Replace the draft with the content of published v${caseRow.current_version}? All draft edits since that version will be lost.`)) return
+    setBusy(true)
+    try {
+      const v = await getPublishedVersion(caseRow.id)
+      if (!v?.content) throw new Error('No published version found for this case.')
+      await saveDraft(caseRow.id, v.content)
+      setGraph(v.content); setDirty(false); setSelId(v.content.startId)
+    } catch (e) { alert(e.message) } finally { setBusy(false) }
+  }
+
   const addStep = (kind) => mutate((g) => { const s = newStep(kind); g.steps[s.id] = s; setSelId(s.id) })
   const removeStep = (id) => mutate((g) => {
     delete g.steps[id]
@@ -184,8 +198,11 @@ function Editor({ caseRow, onBack, onMeta, canReview }) {
           {caseRow.current_version > 0 && <span className="badge badge-purple" style={{ marginLeft: 4 }}>published v{caseRow.current_version}</span>}
           {stats && <span className="meta" style={{ marginLeft: 8 }}>{stats.starts} start(s) · {stats.completions} completion(s){stats.avg_confidence ? ` · mean confidence ${stats.avg_confidence}` : ''}</span>}
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button className={`btn btn-sm ${dirty ? 'btn-gold' : 'btn-ghost'}`} disabled={busy || !dirty} onClick={save}>{dirty ? '💾 Save draft' : 'Saved'}</button>
+          {caseRow.current_version > 0 && (
+            <button className="btn btn-ghost btn-sm" disabled={busy} onClick={restorePublished} title="Discard draft edits and reload the published version">↩ Restore from v{caseRow.current_version}</button>
+          )}
           <button className="btn btn-ghost btn-sm" onClick={onBack}>← All cases</button>
         </div>
       </div>
