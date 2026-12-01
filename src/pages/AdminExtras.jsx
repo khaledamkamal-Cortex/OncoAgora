@@ -2,10 +2,50 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabaseEnabled } from '../lib/supabase'
 import { Members } from '../lib/store'
-import { listAllCases, caseStats, getPublishedVersion, optionCounts, listFaculty, addFaculty, removeFaculty } from '../lib/caselab'
+import { useNavigate } from 'react-router-dom'
+import { listAllCases, createCase, caseStats, getPublishedVersion, optionCounts, listFaculty, addFaculty, removeFaculty } from '../lib/caselab'
 import { listWebinars, saveWebinar, deleteWebinar, registrationCount, listRegistrations, zoomSetupStatus, localTimeString } from '../lib/webinars'
 
 function Field({ label, children }) { return <div><label>{label}</label>{children}</div> }
+
+// Quick case creation from the admin panel: creates the draft, then jumps
+// straight into the Faculty Case Builder editor for that case.
+function QuickCreateCase({ onCreated }) {
+  const nav = useNavigate()
+  const [open, setOpen] = useState(false)
+  const blank = { title: '', cancer_type: '', topic: '', difficulty: 'Intermediate', est_minutes: 20, description: '' }
+  const [form, setForm] = useState(blank)
+  const [busy, setBusy] = useState(false)
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const create = async (e) => {
+    e.preventDefault(); setBusy(true)
+    try {
+      const c = await createCase({ ...form, est_minutes: Number(form.est_minutes) || 20 })
+      setForm(blank); onCreated?.()
+      nav('/case-builder?open=' + encodeURIComponent(c.id))
+    } catch (err) { alert(err.message) } finally { setBusy(false) }
+  }
+  if (!open) return <button className="btn btn-outline" onClick={() => setOpen(true)}>＋ New case</button>
+  return (
+    <form className="form card" onSubmit={create} style={{ maxWidth: 560 }}>
+      <h3 style={{ margin: 0 }}>New case</h3>
+      <Field label="Title"><input value={form.title} onChange={set('title')} required autoFocus /></Field>
+      <div className="form-row">
+        <Field label="Cancer type"><input value={form.cancer_type} onChange={set('cancer_type')} placeholder="Breast, Lung…" /></Field>
+        <Field label="Topic"><input value={form.topic} onChange={set('topic')} /></Field>
+      </div>
+      <div className="form-row">
+        <Field label="Difficulty"><select value={form.difficulty} onChange={set('difficulty')}><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></Field>
+        <Field label="Est. minutes"><input type="number" min="5" value={form.est_minutes} onChange={set('est_minutes')} /></Field>
+      </div>
+      <Field label="Short description"><textarea rows={2} value={form.description} onChange={set('description')} /></Field>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create & open in builder'}</button>
+        <button className="btn btn-ghost" type="button" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </form>
+  )
+}
 
 // ---------------------------------------------------------------------------
 // Admin → Case Lab: overview + faculty/reviewer role management
@@ -34,7 +74,11 @@ export function CasesAdmin() {
     <>
       <h2 className="section-title" style={{ fontSize: '1.3rem' }}>Case Lab</h2>
       <div className="section-title-bar" />
-      <div className="alert alert-info">Cases are authored, reviewed and published in the <Link to="/case-builder"><b>Faculty Case Builder</b></Link>. This panel manages who may author (faculty) and approve (reviewers).</div>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+        <Link to="/case-builder" className="btn btn-primary">🛠 Open Faculty Case Builder</Link>
+      </div>
+      <QuickCreateCase onCreated={refresh} />
+      <div className="alert alert-info" style={{ marginTop: 12 }}>Cases are authored, reviewed and published in the Faculty Case Builder. This panel also manages who may author (faculty) and approve (reviewers).</div>
 
       <h3 style={{ margin: '14px 0 8px' }}>Cases overview</h3>
       <div className="table-wrap">

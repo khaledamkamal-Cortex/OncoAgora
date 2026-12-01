@@ -23,11 +23,7 @@ export function Navbar() {
       <nav className="navbar">
         <div className="navbar-inner">
           <Link to="/" className="brand">
-            <img src="/logo.svg" alt="OncoAgora logo" />
-            <span>
-              <span className="brand-name">OncoAgora</span><br />
-              <span className="brand-sub">Oncology Learning</span>
-            </span>
+            <img className="brand-wordmark" src="/logo-full.png" alt="OncoAgora — oncology educational platform" />
           </Link>
           <button className="btn btn-ghost btn-sm no-print" style={{ marginLeft: 'auto' }} onClick={() => setOpen(!open)} aria-label="Toggle menu">☰ Menu</button>
           <div className="nav-links" style={{ display: open ? 'flex' : undefined }}>

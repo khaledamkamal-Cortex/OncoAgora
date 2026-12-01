@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { currentRoles, Members } from '../lib/store'
 import { useStore } from '../lib/useStore'
 import { INFO_TYPES, newStep, newOption, emptyGraph, validateGraph, layoutGraph, uid } from '../lib/casegraph'
@@ -16,8 +16,17 @@ export default function CaseBuilder() {
   const { member, isFaculty, canReview, isAdmin } = currentRoles()
   const [cases, setCases] = useState([])
   const [sel, setSel] = useState(null)        // selected case row
+  const [params, setParams] = useSearchParams()
   const refresh = () => listAllCases().then(setCases)
   useEffect(() => { if (isFaculty) refresh() }, [isFaculty, member?.email])
+
+  // Arriving with ?open=<caseId> (e.g. from the admin panel) opens that case directly.
+  const openId = params.get('open')
+  useEffect(() => {
+    if (!openId || sel || cases.length === 0) return
+    const c = cases.find((x) => String(x.id) === openId)
+    if (c) { setSel(c); setParams({}, { replace: true }) }
+  }, [openId, cases, sel])
 
   if (!member && !isFaculty) return <Guard msg="Log in with a faculty account to use the case builder." />
   if (!isFaculty) return <Guard msg="The case builder is available to faculty and administrators. Contact the admin team to request faculty access." />

@@ -35,6 +35,7 @@ a:hover { text-decoration: underline; }
 .navbar-inner { display: flex; align-items: center; gap: 16px; padding: 10px 20px; max-width: 1240px; margin: 0 auto; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none !important; }
 .brand img { height: 44px; width: 44px; }
+.brand img.brand-wordmark { height: 46px; width: auto; display: block; }
 .brand-name { font-weight: 800; font-size: 1.15rem; letter-spacing: 2px; color: var(--ink); line-height: 1.1; }
 .brand-sub { font-size: 0.62rem; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; }
 .nav-links { display: flex; gap: 2px; flex-wrap: wrap; margin-left: auto; align-items: center; }

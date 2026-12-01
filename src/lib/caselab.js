@@ -1,7 +1,7 @@
 // Case Lab data layer. Live mode talks to Supabase (RLS enforces permissions);
 // demo mode keeps everything in localStorage, seeded with the demo case.
 import { supabase, supabaseEnabled } from './supabase'
-import { Members } from './store'
+import { Members, currentRoles } from './store'
 import { demoCaseMeta, demoCaseGraph } from './demoCase'
 import { validateGraph } from './casegraph'
 
@@ -170,10 +170,15 @@ export async function deleteComment(id) {
 // Authoring (faculty / reviewers / admins — RLS enforces)
 // ---------------------------------------------------------------------------
 export async function createCase(meta) {
-  const m = me(); if (!m) throw new Error('Log in first.')
+  // Authoring is role-based: a faculty member or admin may create cases even
+  // without a learner (member) profile — e.g. the demo-mode admin.
+  const m = me()
+  const { isFaculty } = currentRoles()
+  if (!m && !isFaculty) throw new Error('Log in first.')
+  const authorName = meta.author_name || m?.name || 'Faculty'
   if (SB) {
     const { data: userRes } = await supabase.auth.getUser()
-    const row = { ...meta, author_name: meta.author_name || m.name, created_by: userRes?.user?.id, status: 'draft' }
+    const row = { ...meta, author_name: authorName, created_by: userRes?.user?.id, status: 'draft' }
     const { data, error } = await supabase.from('cases').insert(row).select('*').single()
     if (error) throw new Error(error.message)
     const { emptyGraph } = await import('./casegraph')
@@ -182,7 +187,7 @@ export async function createCase(meta) {
   }
   const db = demoLoad()
   const { emptyGraph } = await import('./casegraph')
-  const row = { id: rid('case'), ...meta, author_name: meta.author_name || m.name, created_by: m.email, status: 'draft', current_version: 0, created_at: now() }
+  const row = { id: rid('case'), ...meta, author_name: authorName, created_by: m?.email || 'admin', status: 'draft', current_version: 0, created_at: now() }
   db.cases.unshift(row); db.drafts[row.id] = emptyGraph(); demoSave(db)
   return row
 }

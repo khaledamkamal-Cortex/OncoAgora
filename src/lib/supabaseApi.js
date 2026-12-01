@@ -76,13 +76,18 @@ export async function fetchCurrentMember() {
   const { data } = await supabase.from('members').select('*').eq('user_id', user.id).maybeSingle()
   const { data: adminRow } = await supabase.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
   const { data: facultyRow } = await supabase.from('faculty').select('can_review').eq('user_id', user.id).maybeSingle()
-  if (!data) return null
-  return {
-    ...data,
+  const roles = {
     isAdmin: !!adminRow,
     isFaculty: !!facultyRow || !!adminRow,
     canReview: !!facultyRow?.can_review || !!adminRow
   }
+  // Admins/faculty without a learner profile still get a session identity so
+  // role-gated pages (case builder, admin tools) work for them.
+  if (!data) {
+    if (!roles.isAdmin && !roles.isFaculty) return null
+    return { id: null, user_id: user.id, name: user.email, email: user.email, ...roles }
+  }
+  return { ...data, ...roles }
 }
 
 export async function updateMemberProfile(email, patch) {
