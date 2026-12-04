@@ -52,7 +52,7 @@ export default function CaseLab() {
         <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <h1>Case Lab</h1>
-            <p>Interactive branching patient cases — make decisions, get faculty feedback, compare routes. Educational simulations, not predictions for real patients.</p>
+            <p>Interactive branching patient cases — make decisions, get faculty feedback, compare routes.</p>
           </div>
           {isFaculty && <Link to="/case-builder" className="btn btn-gold no-print">🛠 Faculty case builder</Link>}
         </div>

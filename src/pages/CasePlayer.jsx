@@ -90,10 +90,6 @@ export default function CasePlayer() {
       </div>
       <section className="section">
         <div className="container" style={{ maxWidth: 860 }}>
-          <div className="alert alert-info" style={{ fontSize: '0.85rem' }}>
-            Educational simulation with fictional or de-identified material. Simulated outcomes are teaching tools — never predictions for real patients.
-          </div>
-
           {screen === 'intro' && (
             <IntroScreen caseRow={caseRow} member={member} inProgress={inProgress} completed={completed}
               relatedWebinars={relatedWebinars} onStart={() => begin(false)} onResume={() => begin(true)}
