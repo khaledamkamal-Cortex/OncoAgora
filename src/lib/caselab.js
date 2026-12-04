@@ -100,6 +100,16 @@ export async function startAttempt(caseRow, version) {
   const m = me()
   if (!m) {
     const attempt = { id: rid('gatt'), guest: true, case_id: caseRow.id, version_id: version.id, member_id: null, status: 'in_progress', path: [], current_step: version.content.startId, started_at: now() }
+    if (SB && crypto?.randomUUID) {
+      // Mirror the attempt anonymously so peer aggregates and reports include
+      // guests: an identity-free row holding only choices/confidence, updatable
+      // solely with this browser's random key. Local copy stays the source of
+      // truth for resume; a failed insert just means a local-only attempt.
+      attempt.db_id = crypto.randomUUID()
+      attempt.guest_key = crypto.randomUUID()
+      const { error } = await supabase.from('case_attempts').insert({ id: attempt.db_id, case_id: caseRow.id, version_id: version.id, member_id: null, guest_key: attempt.guest_key, status: 'in_progress', path: [], current_step: version.content.startId })
+      if (error) { console.warn('[caselab] guest mirror:', error.message); delete attempt.db_id; delete attempt.guest_key }
+    }
     guestSave([attempt, ...guestLoad()])
     return attempt
   }
@@ -119,6 +129,10 @@ export async function saveAttempt(attempt) {
   const patch = { path: attempt.path, current_step: attempt.current_step, status: attempt.status, completed_at: attempt.status === 'completed' ? (attempt.completed_at || now()) : null }
   if (attempt.guest) {
     guestSave(guestLoad().map((a) => a.id === attempt.id ? { ...a, ...patch } : a))
+    if (SB && attempt.db_id && attempt.guest_key) {
+      supabase.rpc('guest_save_attempt', { p_id: attempt.db_id, p_key: attempt.guest_key, p_path: patch.path, p_current: patch.current_step, p_status: patch.status })
+        .then(({ error }) => { if (error) console.warn('[caselab] guest mirror:', error.message) })
+    }
     return
   }
   if (SB) {

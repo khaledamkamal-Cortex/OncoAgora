@@ -336,6 +336,7 @@ export function ReportsAdmin() {
       <div className="section-title-bar" />
 
       <h3 style={{ margin: '10px 0 8px' }}>Case Lab</h3>
+      <p className="form-note" style={{ marginBottom: 8 }}>Counts include anonymous guest attempts (no identity collected) alongside logged-in members.</p>
       <div className="table-wrap" style={{ marginBottom: 14 }}>
         <table className="data">
           <thead><tr><th>Case</th><th>Starts</th><th>Completions</th><th>Completion rate</th><th>Mean confidence</th></tr></thead>

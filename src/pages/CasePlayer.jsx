@@ -145,7 +145,7 @@ function IntroScreen({ caseRow, member, inProgress, completed, relatedWebinars, 
       <h3>{caseRow.title}</h3>
       <p>{caseRow.description}</p>
       <div className="meta" style={{ margin: '8px 0' }}>Faculty author: {caseRow.author_name} · ~{caseRow.est_minutes} min · Version {caseRow.current_version}</div>
-      {!member && <div className="alert alert-info">You can play this case right away — no registration needed. Progress is saved in this browser only. <Link to="/membership">Log in or register</Link> to keep your attempts across devices and join the discussion.</div>}
+      {!member && <div className="alert alert-info">You can play this case right away — no registration needed. Your progress is saved in this browser, and your choices count anonymously towards the peer statistics (no identity is collected). <Link to="/membership">Log in or register</Link> to keep your attempts across devices and join the discussion.</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
         {inProgress && <button className="btn btn-primary" onClick={onResume}>▶ Resume your attempt</button>}
         <button className={`btn ${inProgress ? 'btn-ghost' : 'btn-primary'}`} onClick={onStart}>🆕 Start a new attempt</button>

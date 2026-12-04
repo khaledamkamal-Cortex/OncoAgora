@@ -213,3 +213,39 @@ language sql stable security definer set search_path = public as $fn$
   left join lateral jsonb_array_elements(a.path) elem on (elem->>'confidence') is not null
   where a.case_id = p_case;
 $fn$;
+
+-- ---------- 2026-12-04: anonymous (guest) attempt collection ----------
+-- Visitors without an account may contribute identity-free attempts so peer
+-- aggregates and reports reflect everyone. Rows have member_id NULL and a
+-- client-held guest_key; the public can only INSERT (no select), and updates
+-- go through a security-definer function that requires the matching key.
+alter table case_attempts add column if not exists guest_key uuid;
+
+drop policy if exists "guest attempt insert" on case_attempts;
+create policy "guest attempt insert" on case_attempts for insert to anon, authenticated
+  with check (member_id is null and guest_key is not null);
+
+create or replace function public.guest_save_attempt(p_id uuid, p_key uuid, p_path jsonb, p_current text, p_status text)
+returns void language sql volatile security definer set search_path = public as $fn$
+  update case_attempts
+     set path = p_path,
+         current_step = p_current,
+         status = p_status,
+         completed_at = case when p_status = 'completed' then coalesce(completed_at, now()) else null end
+   where id = p_id and guest_key = p_key and member_id is null
+     and p_status in ('in_progress','completed');
+$fn$;
+revoke all on function public.guest_save_attempt(uuid,uuid,jsonb,text,text) from public;
+grant execute on function public.guest_save_attempt(uuid,uuid,jsonb,text,text) to anon, authenticated;
+
+-- Fix: case_stats counted one attempt once per confidence entry.
+create or replace function public.case_stats(p_case uuid)
+returns table(starts bigint, completions bigint, avg_confidence numeric)
+language sql stable security definer set search_path = public as $fn$
+  select count(distinct a.id),
+         count(distinct a.id) filter (where a.status = 'completed'),
+         round(avg((elem->>'confidence')::numeric), 1)
+  from case_attempts a
+  left join lateral jsonb_array_elements(a.path) elem on (elem->>'confidence') is not null
+  where a.case_id = p_case;
+$fn$;
