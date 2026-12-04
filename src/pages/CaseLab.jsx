@@ -59,7 +59,7 @@ export default function CaseLab() {
       </div>
       <section className="section">
         <div className="container">
-          {!member && <div className="alert alert-info">You can browse the library freely. <Link to="/membership">Log in</Link> to attempt cases and save your progress.</div>}
+          {!member && <div className="alert alert-info">Cases are open to everyone — no registration needed to play. <Link to="/membership">Log in</Link> to keep your progress across devices and join the discussion.</div>}
 
           <div className="card" style={{ marginBottom: 20 }}>
             <div className="form" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>

@@ -50,7 +50,6 @@ export default function CasePlayer() {
   const completed = attempts.filter((a) => a.status === 'completed')
 
   const begin = async (resume) => {
-    if (!member) return
     let a = resume ? inProgress : null
     if (!a) {
       a = await startAttempt(caseRow, version)
@@ -146,15 +145,13 @@ function IntroScreen({ caseRow, member, inProgress, completed, relatedWebinars, 
       <h3>{caseRow.title}</h3>
       <p>{caseRow.description}</p>
       <div className="meta" style={{ margin: '8px 0' }}>Faculty author: {caseRow.author_name} · ~{caseRow.est_minutes} min · Version {caseRow.current_version}</div>
-      {!member && <div className="alert alert-info"><Link to="/membership">Log in or register</Link> to attempt this case and save your progress.</div>}
-      {member && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-          {inProgress && <button className="btn btn-primary" onClick={onResume}>▶ Resume your attempt</button>}
-          <button className={`btn ${inProgress ? 'btn-ghost' : 'btn-primary'}`} onClick={onStart}>🆕 Start a new attempt</button>
-          {completed.length > 0 && <button className="btn btn-ghost" onClick={() => onReview(completed[0])}>📄 Review my last completed route</button>}
-          {completed.length > 0 && <button className="btn btn-gold" onClick={onExplore}>🧭 Explore alternative pathways</button>}
-        </div>
-      )}
+      {!member && <div className="alert alert-info">You can play this case right away — no registration needed. Progress is saved in this browser only. <Link to="/membership">Log in or register</Link> to keep your attempts across devices and join the discussion.</div>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+        {inProgress && <button className="btn btn-primary" onClick={onResume}>▶ Resume your attempt</button>}
+        <button className={`btn ${inProgress ? 'btn-ghost' : 'btn-primary'}`} onClick={onStart}>🆕 Start a new attempt</button>
+        {completed.length > 0 && <button className="btn btn-ghost" onClick={() => onReview(completed[0])}>📄 Review my last completed route</button>}
+        {completed.length > 0 && <button className="btn btn-gold" onClick={onExplore}>🧭 Explore alternative pathways</button>}
+      </div>
       {completed.length > 0 && <p className="form-note" style={{ marginTop: 8 }}>You have completed this case {completed.length} time{completed.length > 1 ? 's' : ''}. New attempts never overwrite earlier ones.</p>}
       {relatedWebinars.length > 0 && (
         <div className="alert alert-info" style={{ marginTop: 12 }}>

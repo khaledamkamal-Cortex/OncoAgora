@@ -79,8 +79,16 @@ export async function getVersionById(versionId) {
   return demoLoad().versions.find((v) => v.id === versionId) || null
 }
 
+// ---- Guest attempts: visitors without an account can play published cases.
+// Attempts live only in this browser (localStorage) and are never written to
+// the database, so they appear in no reports and expose nothing.
+const GUEST_KEY = 'oncoagora-guest-attempts-v1'
+function guestLoad() { try { return JSON.parse(localStorage.getItem(GUEST_KEY)) || [] } catch { return [] } }
+function guestSave(list) { try { localStorage.setItem(GUEST_KEY, JSON.stringify(list)) } catch { /* private mode */ } }
+
 export async function myAttempts() {
-  const m = me(); if (!m) return []
+  const m = me()
+  if (!m) return guestLoad().sort((a, b) => (b.started_at || '').localeCompare(a.started_at || ''))
   if (SB) {
     const { data } = await supabase.from('case_attempts').select('*').eq('member_id', m.id).order('started_at', { ascending: false })
     return data || []
@@ -89,7 +97,12 @@ export async function myAttempts() {
 }
 
 export async function startAttempt(caseRow, version) {
-  const m = me(); if (!m) throw new Error('Log in to start a case.')
+  const m = me()
+  if (!m) {
+    const attempt = { id: rid('gatt'), guest: true, case_id: caseRow.id, version_id: version.id, member_id: null, status: 'in_progress', path: [], current_step: version.content.startId, started_at: now() }
+    guestSave([attempt, ...guestLoad()])
+    return attempt
+  }
   const row = { case_id: caseRow.id, version_id: version.id, member_id: SB ? m.id : m.email, status: 'in_progress', path: [], current_step: version.content.startId }
   if (SB) {
     const { data, error } = await supabase.from('case_attempts').insert(row).select('*').single()
@@ -104,6 +117,10 @@ export async function startAttempt(caseRow, version) {
 
 export async function saveAttempt(attempt) {
   const patch = { path: attempt.path, current_step: attempt.current_step, status: attempt.status, completed_at: attempt.status === 'completed' ? (attempt.completed_at || now()) : null }
+  if (attempt.guest) {
+    guestSave(guestLoad().map((a) => a.id === attempt.id ? { ...a, ...patch } : a))
+    return
+  }
   if (SB) {
     const { error } = await supabase.from('case_attempts').update(patch).eq('id', attempt.id)
     if (error) console.error('[caselab]', error.message)
