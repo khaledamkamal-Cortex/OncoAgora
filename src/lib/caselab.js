@@ -80,8 +80,9 @@ export async function getVersionById(versionId) {
 }
 
 // ---- Guest attempts: visitors without an account can play published cases.
-// Attempts live only in this browser (localStorage) and are never written to
-// the database, so they appear in no reports and expose nothing.
+// localStorage is the source of truth for resume; each attempt is also
+// mirrored to the database as an identity-free row (member_id null) so peer
+// aggregates and admin reports include guests. No identity is collected.
 const GUEST_KEY = 'oncoagora-guest-attempts-v1'
 function guestLoad() { try { return JSON.parse(localStorage.getItem(GUEST_KEY)) || [] } catch { return [] } }
 function guestSave(list) { try { localStorage.setItem(GUEST_KEY, JSON.stringify(list)) } catch { /* private mode */ } }
@@ -290,6 +291,26 @@ export async function caseStats(caseId) {
   const atts = demoLoad().attempts.filter((a) => a.case_id === caseId)
   const conf = atts.flatMap((a) => (a.path || []).map((p) => p.confidence).filter((x) => x != null))
   return { starts: atts.length, completions: atts.filter((a) => a.status === 'completed').length, avg_confidence: conf.length ? (conf.reduce((s, x) => s + x, 0) / conf.length).toFixed(1) : null }
+}
+
+// ---------------------------------------------------------------------------
+// Admin analytics (RLS: admins see every attempt — member and anonymous guest;
+// everyone else only their own rows)
+// ---------------------------------------------------------------------------
+export async function listCaseAttempts(caseId) {
+  if (SB) {
+    const { data } = await supabase.from('case_attempts').select('*').eq('case_id', caseId).order('started_at', { ascending: false })
+    return data || []
+  }
+  return demoLoad().attempts.filter((a) => a.case_id === caseId).sort((a, b) => (b.started_at || '').localeCompare(a.started_at || ''))
+}
+
+export async function listCaseVersions(caseId) {
+  if (SB) {
+    const { data } = await supabase.from('case_versions').select('*').eq('case_id', caseId).order('version_no')
+    return data || []
+  }
+  return demoLoad().versions.filter((v) => v.case_id === caseId).sort((a, b) => a.version_no - b.version_no)
 }
 
 // ---------------------------------------------------------------------------

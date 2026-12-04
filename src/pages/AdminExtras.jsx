@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { supabaseEnabled } from '../lib/supabase'
 import { Members } from '../lib/store'
 import { useNavigate } from 'react-router-dom'
-import { listAllCases, createCase, caseStats, getPublishedVersion, optionCounts, listFaculty, addFaculty, removeFaculty } from '../lib/caselab'
+import { listAllCases, createCase, caseStats, listFaculty, addFaculty, removeFaculty } from '../lib/caselab'
 import { listWebinars, saveWebinar, deleteWebinar, registrationCount, listRegistrations, zoomSetupStatus, localTimeString } from '../lib/webinars'
+import CaseDeepAnalysis from '../components/CaseDeepAnalysis'
 
 function Field({ label, children }) { return <div><label>{label}</label>{children}</div> }
 
@@ -306,7 +307,6 @@ export function ReportsAdmin() {
   const [cases, setCases] = useState([])
   const [stats, setStats] = useState({})
   const [sel, setSel] = useState('')
-  const [decisions, setDecisions] = useState(null)
   const [webinars, setWebinars] = useState([])
   const [regCounts, setRegCounts] = useState({})
 
@@ -318,17 +318,6 @@ export function ReportsAdmin() {
       setRegCounts(Object.fromEntries(await Promise.all(ws.map(async (w) => [w.id, await registrationCount(w.id)]))))
     })()
   }, [])
-
-  useEffect(() => {
-    if (!sel) { setDecisions(null); return }
-    (async () => {
-      const v = await getPublishedVersion(sel)
-      if (!v) { setDecisions([]); return }
-      const steps = Object.values(v.content.steps).filter((s) => s.kind === 'decision')
-      const rows = await Promise.all(steps.map(async (s) => ({ step: s, counts: await optionCounts(v.id, s.id) })))
-      setDecisions(rows)
-    })()
-  }, [sel])
 
   return (
     <>
@@ -348,27 +337,12 @@ export function ReportsAdmin() {
         </table>
       </div>
 
-      <h3 style={{ margin: '10px 0 8px' }}>Decision-point breakdown</h3>
+      <h3 style={{ margin: '10px 0 8px' }}>Per-case analysis</h3>
       <select value={sel} onChange={(e) => setSel(e.target.value)} style={{ padding: 8, borderRadius: 8, border: '1.5px solid var(--border)', marginBottom: 10 }}>
-        <option value="">Choose a published case…</option>
-        {cases.filter((c) => c.status === 'published').map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+        <option value="">Choose a case…</option>
+        {cases.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
       </select>
-      {decisions && decisions.map(({ step, counts }) => {
-        const total = counts.reduce((s, r) => s + Number(r.n), 0)
-        return (
-          <div key={step.id} className="card" style={{ marginBottom: 10 }}>
-            <b>{step.title}</b> <span className="meta">{total} answer{total === 1 ? '' : 's'}</span>
-            {(step.options || []).map((o) => {
-              const n = Number((counts.find((r) => r.option_id === o.id) || {}).n || 0)
-              const pct = total ? Math.round((n / total) * 100) : 0
-              return <div key={o.id} style={{ margin: '6px 0' }}>
-                <div style={{ fontSize: '0.85rem' }}>{o.approved ? '✓ ' : ''}{o.label} — {n} ({pct}%)</div>
-                <div className="progress-bar"><div style={{ width: `${pct}%` }} /></div>
-              </div>
-            })}
-          </div>
-        )
-      })}
+      {sel && (() => { const c = cases.find((x) => x.id === sel); return c ? <CaseDeepAnalysis caseRow={c} /> : null })()}
 
       <h3 style={{ margin: '16px 0 8px' }}>Webinars</h3>
       <div className="table-wrap">
