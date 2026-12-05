@@ -199,6 +199,73 @@ export default function CaseDeepAnalysis({ caseRow }) {
     ['attempt_id', 'participant', 'type', 'version', 'step_order', 'step_id', 'step_title', 'step_kind', 'option_id', 'option_label', 'guideline_approved', 'confidence', 'explanation', 'answered_at', 'seconds_on_step'],
     rows.flatMap((r) => r.trail.map((t) => [r.raw.id, r.participant, r.type, r.versionNo, t.order, t.stepId, t.title, t.kind, t.optionId, t.option, t.approved == null ? '' : t.approved, t.confidence ?? '', t.explanation, t.at, t.secs ?? '']))
   ))
+  // Printable report in a new window: the browser's print dialog saves it as
+  // a PDF with the whole analysis — tiles, funnel, decisions, routes and every
+  // attempt's full step-by-step trail already expanded.
+  const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const exportPdf = () => {
+    const P = '#2c3e8c', GOLD = '#f59e0b', GREEN = '#15803d'
+    const bar = (pct, color = P) => `<div style="background:#e8ebf3;border-radius:4px;height:8px;overflow:hidden;margin:2px 0 8px"><div style="width:${pct}%;height:8px;background:${color}"></div></div>`
+    const tile = (v, l, s) => `<td style="border:1px solid #dde2ee;border-radius:8px;padding:8px 12px;vertical-align:top"><div style="font-size:20px;font-weight:700">${esc(v)}</div><div style="font-size:11px;font-weight:600">${esc(l)}</div><div style="font-size:10px;color:#667">${esc(s || '')}</div></td>`
+    const meanAllConf = allConf.length ? (allConf.reduce((s, x) => s + x, 0) / allConf.length).toFixed(1) : '—'
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(caseRow.title)} — attempt analysis</title>
+<style>
+  body{font-family:'Segoe UI',Arial,sans-serif;color:#22223b;margin:28px;font-size:12px;line-height:1.5}
+  h1{color:${P};font-size:19px;margin:0 0 2px} h2{color:${P};font-size:14px;border-bottom:2px solid ${P};padding-bottom:3px;margin:20px 0 8px}
+  table{border-collapse:collapse;width:100%;font-size:11px} th,td{border:1px solid #dde2ee;padding:4px 7px;text-align:left;vertical-align:top}
+  th{background:#eef1f8;color:${P}} .meta{color:#667;font-size:10px} .ok{color:${GREEN};font-weight:600}
+  .trail{margin:4px 0 14px} .trail th{background:#f6f8fb}
+  @media print{ body{margin:12mm} h2{page-break-after:avoid} .attempt{page-break-inside:avoid} }
+</style></head><body>
+<h1>${esc(caseRow.title)}</h1>
+<div class="meta">OncoAgora Case Lab — deep attempt analysis · exported ${new Date().toLocaleString()} · ${starts} attempts (${guests} anonymous guest, ${starts - guests} member) · guest attempts carry no identity</div>
+
+<h2>Overview</h2>
+<table style="border-collapse:separate;border-spacing:6px;width:100%"><tr>
+${tile(starts, 'Attempts', `${guests} guest · ${starts - guests} member`)}
+${tile(done.length, 'Completed', starts ? Math.round((done.length / starts) * 100) + '% completion' : '')}
+${tile(fmtDur(medianDur), 'Median time', 'completed attempts')}
+${tile(allDecisions.length, 'Decisions logged', concordAll != null ? concordAll + '% guideline-concordant' : '')}
+${tile(meanAllConf, 'Mean confidence', allConf.length ? allConf.length + ' ratings (1–5)' : '')}
+</tr></table>
+
+${latest ? `<h2>Step funnel <span class="meta">(share of attempts that reached each step, v${latest.version_no} pathway order)</span></h2>
+${funnel.map(({ step, n, stuck, pct }) => `<div style="display:flex;justify-content:space-between;font-size:11px"><span>${step.kind === 'decision' ? '🔀 ' : step.kind === 'ending' ? '🏁 ' : ''}${esc(step.title)}</span><span class="meta">${n} (${pct}%)${stuck ? ` · ${stuck} currently here` : ''}</span></div>${bar(pct)}`).join('')}` : ''}
+
+<h2>Decision points</h2>
+${decisionData.map(({ step, answers, byOption, meanConf, explanations }) => `
+<div class="attempt"><b>${esc(step.title)}</b> <span class="meta">${answers.length} answers${meanConf ? ` · mean confidence ${meanConf}/5` : ''}</span>
+${byOption.map((o) => `<div style="font-size:11px">${o.approved ? '<span class="ok">✓</span> ' : ''}${esc(o.label)} — ${o.n} (${o.pct}%)</div>${bar(o.pct, o.approved ? GREEN : GOLD)}`).join('')}
+${explanations.length ? `<div style="font-size:11px;margin-top:2px"><b>Written reasoning</b><ul style="margin:3px 0 0 16px">${explanations.map((e) => `<li><i>“${esc(e.explanation)}”</i> <span class="meta">— ${esc(e.participant)}, chose “${esc(e.option)}”${e.confidence ? `, confidence ${e.confidence}/5` : ''}</span></li>`).join('')}</ul></div>` : ''}
+</div>`).join('')}
+
+${routes.length ? `<h2>Routes taken <span class="meta">(completed attempts)</span></h2>
+<table><tr><th>Decision sequence</th><th style="width:30px">n</th></tr>
+${routes.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('')}</table>
+${Object.keys(endings).length ? `<div class="meta" style="margin-top:4px">Endings reached: ${Object.entries(endings).map(([k, n]) => `${esc(k)} (${n})`).join(' · ')}</div>` : ''}` : ''}
+
+<h2>All attempts — full step-by-step trails</h2>
+${rows.map((r, i) => `
+<div class="attempt"><b>Attempt ${i + 1} — ${esc(r.participant)}</b> <span class="meta">${r.type} · ${r.status}${r.status === 'completed' ? '' : r.stoppedAt ? ` (stopped at: ${esc(r.stoppedAt)})` : ''} · started ${fmtTs(r.started)} · ${fmtDur(r.duration)} · concordance ${r.concordance != null ? r.approved + '/' + r.decisions.length + ' (' + r.concordance + '%)' : '—'}${r.meanConfidence ? ` · mean confidence ${r.meanConfidence}` : ''}${r.ending ? ` · ${esc(r.ending)}` : ''}</span>
+<table class="trail"><tr><th style="width:18px">#</th><th>Step</th><th style="width:50px">Kind</th><th>Choice</th><th style="width:34px">Conf.</th><th>Reasoning</th><th style="width:60px">Time on step</th></tr>
+${r.trail.map((t) => `<tr><td>${t.order}</td><td>${esc(t.title)}</td><td>${t.kind}</td><td>${t.optionId ? (t.approved ? '<span class="ok">✓</span> ' : '') + esc(t.option) : '—'}</td><td>${t.confidence ?? '—'}</td><td>${esc(t.explanation) || '—'}</td><td>${fmtDur(t.secs)}</td></tr>`).join('')}
+${r.trail.length === 0 ? '<tr><td colspan="7">No steps recorded yet.</td></tr>' : ''}
+</table></div>`).join('')}
+
+<div class="meta">Generated by OncoAgora · ${esc(caseRow.title)} · ${new Date().toISOString().slice(0, 10)}</div>
+</body></html>`
+    // Hidden iframe → browser print dialog → "Save as PDF". No popup, so no
+    // popup blocker can interfere.
+    document.getElementById('oncoagora-print-frame')?.remove()
+    const frame = document.createElement('iframe')
+    frame.id = 'oncoagora-print-frame'
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'
+    document.body.appendChild(frame)
+    const doc = frame.contentDocument
+    doc.open(); doc.write(html); doc.close()
+    setTimeout(() => { try { frame.contentWindow.focus(); frame.contentWindow.print() } catch { /* ignore */ } }, 300)
+  }
+
   const exportJson = () => download(`oncoagora-${slug}-full-${stamp}.json`, JSON.stringify({
     case: { id: caseRow.id, title: caseRow.title, exported_at: new Date().toISOString() },
     versions: versions.map((v) => ({ id: v.id, version_no: v.version_no, published_at: v.published_at })),
@@ -215,9 +282,10 @@ export default function CaseDeepAnalysis({ caseRow }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <h3 style={{ margin: 0 }}>Deep attempt analysis — {caseRow.title}</h3>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} className="no-print">
-          <button className="btn btn-outline btn-sm" onClick={exportAttempts}>⬇ Attempts CSV</button>
-          <button className="btn btn-outline btn-sm" onClick={exportSteps}>⬇ Step-by-step CSV</button>
-          <button className="btn btn-outline btn-sm" onClick={exportJson}>⬇ Full JSON</button>
+          <button className="btn btn-primary btn-sm" onClick={exportPdf}>🖨 PDF report</button>
+          <button className="btn btn-ghost btn-sm" onClick={exportAttempts}>⬇ Attempts CSV</button>
+          <button className="btn btn-ghost btn-sm" onClick={exportSteps}>⬇ Step-by-step CSV</button>
+          <button className="btn btn-ghost btn-sm" onClick={exportJson}>⬇ Full JSON</button>
         </div>
       </div>
       <p className="form-note" style={{ margin: '4px 0 10px' }}>Every attempt, reconstructed step by step against the exact version it was played on. Guest attempts are anonymous — no identity is collected.</p>
