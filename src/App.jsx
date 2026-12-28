@@ -8,6 +8,7 @@ import Course from './pages/Course'
 import CaseLab from './pages/CaseLab'
 import CasePlayer from './pages/CasePlayer'
 import CaseBuilder from './pages/CaseBuilder'
+import AICaseBuilder from './pages/AICaseBuilder'
 import Webinars from './pages/Webinars'
 import WebinarPage from './pages/WebinarPage'
 import Membership from './pages/Membership'
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/case-lab" element={<CaseLab />} />
           <Route path="/case-lab/:caseId" element={<CasePlayer />} />
           <Route path="/case-builder" element={<CaseBuilder />} />
+          <Route path="/ai-case-builder" element={<AICaseBuilder />} />
           <Route path="/webinars" element={<Webinars />} />
           <Route path="/webinars/:webinarId" element={<WebinarPage />} />
           <Route path="/membership" element={<Membership />} />

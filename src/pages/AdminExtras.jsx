@@ -77,6 +77,7 @@ export function CasesAdmin() {
       <div className="section-title-bar" />
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
         <Link to="/case-builder" className="btn btn-primary">🛠 Open Faculty Case Builder</Link>
+        <Link to="/ai-case-builder" className="btn btn-gold">✨ AI Case Builder</Link>
       </div>
       <QuickCreateCase onCreated={refresh} />
       <div className="alert alert-info" style={{ marginTop: 12 }}>Cases are authored, reviewed and published in the Faculty Case Builder. This panel also manages who may author (faculty) and approve (reviewers).</div>

@@ -54,7 +54,12 @@ export default function CaseLab() {
             <h1>Case Lab</h1>
             <p>Interactive branching patient cases — make decisions, get faculty feedback, compare routes.</p>
           </div>
-          {isFaculty && <Link to="/case-builder" className="btn btn-gold no-print">🛠 Faculty case builder</Link>}
+          {isFaculty && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} className="no-print">
+              <Link to="/ai-case-builder" className="btn btn-primary">✨ AI case builder</Link>
+              <Link to="/case-builder" className="btn btn-gold">🛠 Faculty case builder</Link>
+            </div>
+          )}
         </div>
       </div>
       <section className="section">

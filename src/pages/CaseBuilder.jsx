@@ -38,6 +38,7 @@ export default function CaseBuilder() {
           <Link to="/case-lab" style={{ color: '#fff', opacity: 0.85, fontSize: '0.9rem' }}>← Case Lab</Link>
           <h1 style={{ marginTop: 6 }}>Faculty Case Builder</h1>
           <p>Build branching cases without coding: steps, decisions, routes, endings — with validation before publication.</p>
+          <Link to="/ai-case-builder" className="btn btn-gold btn-sm no-print" style={{ marginTop: 8 }}>✨ Draft or revise a case with AI</Link>
         </div>
       </div>
       <section className="section">
