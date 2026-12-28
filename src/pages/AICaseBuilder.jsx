@@ -282,7 +282,7 @@ export default function AICaseBuilder() {
         <div className="container">
           {status && !status.reachable && <div className="alert alert-error">The AI service deploys with the live site — it is not available on this local dev server.</div>}
           {status?.reachable && status.configured === false && (
-            <div className="alert alert-error">⚙️ <b>AI builder setup required.</b> In Vercel → Project → Settings → Environment Variables add <code>ANTHROPIC_API_KEY</code> (from an Anthropic Console account at platform.claude.com), then redeploy.</div>
+            <div className="alert alert-error">⚙️ <b>AI builder setup required.</b> In Vercel → Project → Settings → Environment Variables add <code>GEMINI_API_KEY</code> (a Google AI Studio key), then redeploy.</div>
           )}
 
           <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>

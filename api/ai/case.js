@@ -6,68 +6,70 @@
 // Returns { graph, meta?, warnings: [] } — graph in the app's map form
 // ({startId, feedbackMode, steps: {id: step}}), already validated; any
 // residual validation issues come back as warnings so the faculty editor
-// can fix them by hand. Uploaded images are passed to Claude as vision
+// can fix them by hand. Uploaded images are passed to the model as vision
 // input; the response references them by imageRef and the CLIENT substitutes
 // the actual data URL (keeps responses small). GET reports configuration.
 //
-// Secrets: ANTHROPIC_API_KEY lives only in server env vars.
-import Anthropic from '@anthropic-ai/sdk'
+// Provider: Google Gemini (REST generateContent, enforced JSON schema).
+// Secrets: GEMINI_API_KEY lives only in server env vars.
 import { requireFaculty } from '../_lib/guard.js'
 import { validateGraph } from '../../src/lib/casegraph.js'
 
-const MODEL = 'claude-opus-5-6'
+const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-pro'
+const API = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`
 
 const INFO_TYPES = ['presentation', 'history', 'investigations', 'imaging', 'pathology', 'biomarkers', 'explanation', 'summary']
 
+// Gemini responseSchema (OpenAPI subset: nullable instead of type arrays).
 const OPTION_SCHEMA = {
-  type: 'object', additionalProperties: false,
+  type: 'OBJECT',
   properties: {
-    id: { type: 'string', description: 'short unique id, e.g. o1' },
-    label: { type: 'string' },
-    dest: { type: 'string', description: 'id of the destination step' },
-    feedback: { type: 'string', description: '2–4 sentences: why this choice is right or wrong, with the trial/guideline evidence' },
-    approved: { type: 'boolean', description: 'true when this is a guideline-concordant (faculty-approved) choice' }
+    id: { type: 'STRING', description: 'short unique id, e.g. o1' },
+    label: { type: 'STRING' },
+    dest: { type: 'STRING', description: 'id of the destination step' },
+    feedback: { type: 'STRING', description: '2–4 sentences: why this choice is right or wrong, with the trial/guideline evidence' },
+    approved: { type: 'BOOLEAN', description: 'true when this is a guideline-concordant (faculty-approved) choice' }
   },
   required: ['id', 'label', 'dest', 'feedback', 'approved']
 }
 
 const STEP_SCHEMA = {
-  type: 'object', additionalProperties: false,
+  type: 'OBJECT',
   properties: {
-    id: { type: 'string', description: 'short unique id, e.g. s1, d1, e1' },
-    kind: { type: 'string', enum: ['info', 'decision', 'ending'] },
-    title: { type: 'string' },
-    infoType: { type: 'string', enum: INFO_TYPES },
-    body: { type: 'string', description: 'step text; blank lines separate paragraphs; required for info and ending steps, short scene-setting for decisions' },
-    refs: { type: 'string', description: 'references, one per line; empty string if none' },
-    next: { type: ['string', 'null'], description: 'info steps only: id of the next step; null for decisions and endings' },
-    options: { type: 'array', items: OPTION_SCHEMA, description: 'decision steps only: 2–4 options; empty array otherwise' },
-    askExplanation: { type: 'boolean', description: 'decision: ask the learner to justify in free text' },
-    askConfidence: { type: 'boolean', description: 'decision: ask for a 1–5 confidence rating' },
-    showPeers: { type: 'boolean', description: 'decision: show anonymous peer choice percentages after answering' },
-    imageRef: { type: ['string', 'null'], description: 'id of one of the provided images to show on this step, or null' }
+    id: { type: 'STRING', description: 'short unique id, e.g. s1, d1, e1' },
+    kind: { type: 'STRING', enum: ['info', 'decision', 'ending'] },
+    title: { type: 'STRING' },
+    infoType: { type: 'STRING', enum: INFO_TYPES },
+    body: { type: 'STRING', description: 'step text; blank lines separate paragraphs; required for info and ending steps, short scene-setting for decisions' },
+    refs: { type: 'STRING', description: 'references, one per line; empty string if none' },
+    next: { type: 'STRING', nullable: true, description: 'info steps only: id of the next step; null for decisions and endings' },
+    options: { type: 'ARRAY', items: OPTION_SCHEMA, description: 'decision steps only: 2–4 options; empty array otherwise' },
+    askExplanation: { type: 'BOOLEAN', description: 'decision: ask the learner to justify in free text' },
+    askConfidence: { type: 'BOOLEAN', description: 'decision: ask for a 1–5 confidence rating' },
+    showPeers: { type: 'BOOLEAN', description: 'decision: show anonymous peer choice percentages after answering' },
+    imageRef: { type: 'STRING', nullable: true, description: 'id of one of the provided images to show on this step, or null' }
   },
   required: ['id', 'kind', 'title', 'infoType', 'body', 'refs', 'next', 'options', 'askExplanation', 'askConfidence', 'showPeers', 'imageRef']
 }
 
 const OUTPUT_SCHEMA = {
-  type: 'object', additionalProperties: false,
+  type: 'OBJECT',
   properties: {
     meta: {
-      type: 'object', additionalProperties: false,
+      type: 'OBJECT',
       properties: {
-        title: { type: 'string' },
-        description: { type: 'string', description: '1–2 sentence card description' },
-        cancer_type: { type: 'string' },
-        topic: { type: 'string' },
-        difficulty: { type: 'string', enum: ['Beginner', 'Intermediate', 'Advanced'] },
-        est_minutes: { type: 'integer' }
+        title: { type: 'STRING' },
+        description: { type: 'STRING', description: '1–2 sentence card description' },
+        cancer_type: { type: 'STRING' },
+        topic: { type: 'STRING' },
+        difficulty: { type: 'STRING', enum: ['Beginner', 'Intermediate', 'Advanced'] },
+        est_minutes: { type: 'INTEGER' }
       },
       required: ['title', 'description', 'cancer_type', 'topic', 'difficulty', 'est_minutes']
     },
-    feedbackMode: { type: 'string', enum: ['immediate', 'end'] },
-    startId: { type: 'string' },
-    steps: { type: 'array', items: STEP_SCHEMA }
+    feedbackMode: { type: 'STRING', enum: ['immediate', 'end'] },
+    startId: { type: 'STRING' },
+    steps: { type: 'ARRAY', items: STEP_SCHEMA }
   },
   required: ['meta', 'feedbackMode', 'startId', 'steps']
 }
@@ -130,87 +132,107 @@ function toArray(graph) {
   }
 }
 
-function imageBlocks(images) {
-  const blocks = []
+function imageParts(images) {
+  const parts = []
   for (const img of images || []) {
     const label = `Image "${img.id}"${img.caption ? ` — ${img.caption}` : ''}${img.title ? ` (${img.title})` : ''}`
     if (img.data && img.media_type) {
-      blocks.push({ type: 'text', text: label + ' (shown below — look at it and use what it actually shows):' })
-      blocks.push({ type: 'image', source: { type: 'base64', media_type: img.media_type, data: img.data } })
+      parts.push({ text: label + ' (shown below — look at it and use what it actually shows):' })
+      parts.push({ inline_data: { mime_type: img.media_type, data: img.data } })
     } else {
-      blocks.push({ type: 'text', text: label + ' (open-access figure from a published source; place it where it fits).' })
+      parts.push({ text: label + ' (open-access figure from a published source; place it where it fits).' })
     }
   }
-  if (blocks.length) blocks.unshift({ type: 'text', text: 'Available images (reference by id in imageRef):' })
-  return blocks
+  if (parts.length) parts.unshift({ text: 'Available images (reference by id in imageRef):' })
+  return parts
 }
 
-async function callClaude(client, messages) {
-  const { jsonSchemaOutputFormat } = await import('@anthropic-ai/sdk/helpers/json-schema')
-  const stream = client.messages.stream({
-    model: MODEL,
-    max_tokens: 32000,
-    output_config: { effort: 'medium', format: jsonSchemaOutputFormat(OUTPUT_SCHEMA) },
-    system: SYSTEM,
-    messages
+async function callGemini(contents) {
+  const res = await fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents,
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: OUTPUT_SCHEMA,
+        maxOutputTokens: 65536
+      }
+    })
   })
-  const msg = await stream.finalMessage()
-  if (msg.stop_reason === 'refusal') throw new Error('The model declined this request — rephrase the brief and try again.')
-  if (msg.stop_reason !== 'end_turn') throw new Error(`Generation stopped early (${msg.stop_reason}) — try again or shorten the brief.`)
-  const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('')
-  return JSON.parse(text)
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    const msg = data?.error?.message || `Gemini request failed (${res.status})`
+    const e = new Error(res.status === 429 ? 'The AI service hit its rate limit — wait a minute and try again.' : msg)
+    e.status = res.status
+    throw e
+  }
+  if (data?.promptFeedback?.blockReason) {
+    throw new Error('The model declined this request — rephrase the brief and try again.')
+  }
+  const cand = data?.candidates?.[0]
+  if (!cand) throw new Error('The model returned no result — try again.')
+  if (cand.finishReason === 'MAX_TOKENS') throw new Error('The case came out too long to finish — ask for a shorter case or fewer steps.')
+  if (cand.finishReason && cand.finishReason !== 'STOP') {
+    throw new Error(`Generation stopped early (${cand.finishReason}) — try again or rephrase the brief.`)
+  }
+  const text = (cand.content?.parts || []).map((p) => p.text || '').join('')
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error('The model returned malformed output — try again.')
+  }
 }
 
 export default async function handler(req, res) {
   if (req.method === 'GET') {
-    return res.status(200).json({ configured: !!process.env.ANTHROPIC_API_KEY })
+    return res.status(200).json({ configured: !!process.env.GEMINI_API_KEY })
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return res.status(503).json({ code: 'ai_not_configured', error: 'AI builder is not configured yet. Set ANTHROPIC_API_KEY in the hosting environment.' })
+  if (!process.env.GEMINI_API_KEY) {
+    return res.status(503).json({ code: 'ai_not_configured', error: 'AI builder is not configured yet. Set GEMINI_API_KEY in the hosting environment.' })
   }
   const guard = await requireFaculty(req)
   if (guard.error) return res.status(guard.status).json({ error: guard.error })
 
   const { mode, brief, meta, images, graph, instruction } = req.body || {}
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
   try {
-    let userContent
+    let parts
     if (mode === 'revise') {
       if (!graph?.steps || !instruction) return res.status(400).json({ error: 'Revision needs the current case and an instruction.' })
-      userContent = [
-        { type: 'text', text: 'Here is the current case graph (same schema as your output, array form):\n\n' + JSON.stringify(toArray(graph)) },
-        ...imageBlocks(images),
-        { type: 'text', text: `Revise the case per this faculty instruction, keeping everything not affected by it unchanged (same ids where steps are kept):\n\n${instruction}\n\nReturn the COMPLETE revised graph.` }
+      parts = [
+        { text: 'Here is the current case graph (same schema as your output, array form):\n\n' + JSON.stringify(toArray(graph)) },
+        ...imageParts(images),
+        { text: `Revise the case per this faculty instruction, keeping everything not affected by it unchanged (same ids where steps are kept):\n\n${instruction}\n\nReturn the COMPLETE revised graph.` }
       ]
-      if (meta?.title) userContent.push({ type: 'text', text: `Case meta for context: ${JSON.stringify(meta)} — return meta updated only if the instruction affects it.` })
+      if (meta?.title) parts.push({ text: `Case meta for context: ${JSON.stringify(meta)} — return meta updated only if the instruction affects it.` })
     } else {
       if (!brief || String(brief).trim().length < 20) return res.status(400).json({ error: 'Write a brief (at least a few sentences) describing the case you want.' })
-      userContent = [
-        ...imageBlocks(images),
-        { type: 'text', text: `FACULTY BRIEF:\n${brief}\n\n${meta ? `Preferences (use unless the brief contradicts them): ${JSON.stringify(meta)}\n\n` : ''}Design the complete branching case now.` }
+      parts = [
+        ...imageParts(images),
+        { text: `FACULTY BRIEF:\n${brief}\n\n${meta ? `Preferences (use unless the brief contradicts them): ${JSON.stringify(meta)}\n\n` : ''}Design the complete branching case now.` }
       ]
     }
 
-    const messages = [{ role: 'user', content: userContent }]
-    let out = await callClaude(client, messages)
+    const contents = [{ role: 'user', parts }]
+    let out = await callGemini(contents)
     let g = toMap(out)
     let errors = validateGraph(g)
 
     // One self-repair round: send the validator's complaints back.
     if (errors.length) {
-      messages.push({ role: 'assistant', content: [{ type: 'text', text: JSON.stringify(out) }] })
-      messages.push({ role: 'user', content: [{ type: 'text', text: 'The app validator rejected this graph:\n• ' + errors.join('\n• ') + '\n\nReturn the COMPLETE corrected graph (full schema, all steps).' }] })
-      out = await callClaude(client, messages)
+      contents.push({ role: 'model', parts: [{ text: JSON.stringify(out) }] })
+      contents.push({ role: 'user', parts: [{ text: 'The app validator rejected this graph:\n• ' + errors.join('\n• ') + '\n\nReturn the COMPLETE corrected graph (full schema, all steps).' }] })
+      out = await callGemini(contents)
       g = toMap(out)
       errors = validateGraph(g)
     }
 
     return res.status(200).json({ graph: g, meta: out.meta, warnings: errors })
   } catch (e) {
-    const msg = e?.error?.error?.message || e.message || 'Generation failed.'
-    const status = e?.status === 429 ? 429 : 500
-    return res.status(status).json({ error: msg })
+    const status = e.status === 429 ? 429 : 500
+    return res.status(status).json({ error: e.message || 'Generation failed.' })
   }
 }
