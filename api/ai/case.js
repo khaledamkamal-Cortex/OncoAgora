@@ -15,7 +15,7 @@
 import { requireFaculty } from '../_lib/guard.js'
 import { validateGraph } from '../../src/lib/casegraph.js'
 
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-pro'
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
 const API = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`
 
 const INFO_TYPES = ['presentation', 'history', 'investigations', 'imaging', 'pathology', 'biomarkers', 'explanation', 'summary']
